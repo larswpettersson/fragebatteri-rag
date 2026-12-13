@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frågebatteri RAG – Villkorad logik & Sammanvägning</title>
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Frågebatteri RAG</h1>
+    <p>Arbetsflöde för styrande dokument: 4 frågor om <strong>villkorad logik</strong> och 4 om <strong>sammanvägning och resonemang</strong>. Frågorna tas fram på ett av två sätt (steg 3): <strong>A</strong> lokalt med gemma-4 eller <strong>B</strong> manuellt via Gemini Notebook.</p>
+    <div class="toolbar">
+      <button id="loadExample" class="secondary">Ladda fiktivt exempel</button>
+      <button id="exportJson">Exportera JSON</button>
+      <button id="exportMd">Exportera Markdown</button>
+      <label class="button">Importera JSON<input type="file" id="importJson" accept=".json" hidden></label>
+      <button id="reset" class="danger">Rensa allt</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel step">
+      <h2><span class="num">1</span> Urval</h2>
+      <p class="hint">Välj ut dokument, minst 3 stycken. Texten är valfri – den används bara som stöd i promptarna.</p>
+      <div class="doc-add">
+        <div class="row">
+          <input id="docId" placeholder="Dokumentnummer" class="narrow">
+          <input id="docTitle" placeholder="Titel">
+        </div>
+        <textarea id="docText" rows="3" placeholder="(Valfritt) Klistra in dokumentets text – dokumentnummer och titel hämtas ut automatiskt"></textarea>
+        <div class="row">
+          <button id="addDoc">Lägg till dokument</button>
+          <button id="docExtract" class="secondary" title="Lokal LLM (LiteLLM) läser ut nummer och titel ur texten">Hämta nummer och titel ur texten</button>
+          <label class="button secondary">Ladda upp .txt/.md<input type="file" id="docFile" accept=".txt,.md" multiple hidden></label>
+          <span id="metaStatus" class="muted"></span>
+        </div>
+      </div>
+      <ul id="docList"></ul>
+    </section>
+
+    <section class="panel step">
+      <h2><span class="num">2</span> Informationskontroll</h2>
+      <p class="hint">Persondata rensas av den lokala LLM:en (LiteLLM, gemma-4-31B-it) innan något lämnar organisationen. Granska den rensade texten, rätta vid behov och godkänn. Endast godkända dokument skickas till DOKUMENT-analys och tas med i Gemini-prompten. Originaltexten sparas inte efter rensning.</p>
+      <div class="pii-settings">
+        <div class="row"><button id="piiAll">Rensa alla</button><span id="piiStatus" class="muted"></span></div>
+      </div>
+      <ul id="clearanceList"></ul>
+    </section>
+
+    <section class="panel step">
+      <h2><span class="num">3</span> Avgränsning och val av alternativ</h2>
+      <fieldset class="scope">
+        <legend>Avgränsning (valfri)</legend>
+        <p class="hint">Avgränsa vad frågorna ska handla om. Avgränsningen läggs in i metaprompten, Gemini-prompten och skickas med varje fråga i AI-panelen.</p>
+        <label>Fokusområde <input id="scope_focus" placeholder="t.ex. säkerhetskrav, besiktning"></label>
+        <label>Målgrupp/roll <input id="scope_audience" placeholder="t.ex. projektledare, entreprenör, tillsynsperson"></label>
+        <label>Utesluts <input id="scope_exclude" placeholder="t.ex. upphandling, ekonomi"></label>
+        <div><span class="label">Dokument som frågorna får bygga på</span><div id="scopeDocs" class="scope-docs"></div></div>
+        <div class="row"><span id="scopeSummary" class="muted"></span><button id="scopeClear" class="secondary">Ta bort avgränsning</button></div>
+      </fieldset>
+      <div class="paths">
+        <div class="path">
+          <h3>Alternativ A – Lokalt med gemma-4 <span class="tag">automatiskt</span></h3>
+          <p class="hint">DOKUMENT-analys (LiteLLM, gemma-4-31B-it) skapar frågebatteriet direkt från den rensade texten. Inga manuella steg – förslaget läggs in i steg 5 med en knapp i panelen. Kräver att texten är inklistrad i steg 1. Mycket långa dokument kan bli för stora för modellen.</p>
+          <div class="row"><button id="genLocal">Generera frågebatteri med gemma-4</button><span id="genLocalStatus" class="muted"></span></div>
+        </div>
+        <div class="path">
+          <h3>Alternativ B – Manuellt via Gemini Notebook <span class="tag">manuellt</span></h3>
+          <p class="hint">Appen har ingen koppling till Gemini – du flyttar filer och text själv:</p>
+          <ol class="hint">
+            <li>Ladda ner de rensade dokumenten i steg 2 (<em>Ladda ner rensad .txt</em>).</li>
+            <li>Ladda upp dem som källor i en anteckningsbok på notebooklm.google.com.</li>
+            <li>(Valfritt) Kopiera metaprompten nedan till ChatGPT eller Claude för en förbättrad prompt.</li>
+            <li>Kopiera Gemini-prompten i steg 4 och klistra in den i Gemini Notebook.</li>
+            <li>Klistra in Geminis JSON-svar i steg 4 och välj <em>Importera svar till frågebatteriet</em>.</li>
+          </ol>
+          <details>
+            <summary>Metaprompt (valfri)</summary>
+            <textarea id="metaPrompt" rows="12" readonly></textarea>
+            <div class="row"><button data-copy="metaPrompt">Kopiera metaprompt</button></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel step">
+      <h2><span class="num">4</span> Alternativ B: Gemini Notebook (manuellt)</h2>
+      <p class="hint">Hoppa över steget om du använder alternativ A. Ladda upp de rensade och godkända dokumenten (ladda ner dem i steg 2) i Gemini Notebook och klistra in prompten (från ChatGPT/Claude eller den färdiga nedan). Klistra sedan in Geminis JSON-svar i rutan under.</p>
+      <textarea id="geminiPrompt" rows="12" readonly></textarea>
+      <div class="row"><button data-copy="geminiPrompt">Kopiera Gemini-prompt</button></div>
+      <label for="geminiResponse"><strong>Svar från Gemini Notebook (JSON)</strong></label>
+      <textarea id="geminiResponse" rows="6" placeholder='{"villkorad_logik":[...],"sammanvagning":[...]}'></textarea>
+      <div class="row"><button id="importResponse">Importera svar till frågebatteriet</button><span id="importStatus" class="muted"></span></div>
+    </section>
+
+    <section class="panel step">
+      <h2><span class="num">5</span> Slutresultat – frågebatteri</h2>
+      <p class="hint">Granska och justera frågorna. Frågorna kommer från alternativ A (DOKUMENT-analys till höger) eller B (Gemini Notebook). Du kan också låta DOKUMENT-analys granska eller kontrollera frågebatteriet. Panelen får bara rensad text. Exportera sedan till frågebatteriet.</p>
+      <div class="columns">
+        <div class="sub logic">
+          <h3>Villkorad logik</h3>
+          <p class="hint">Realistiska scenarier där AI:n måste tolka och tillämpa villkor, krav, regler eller undantag – när förutsättningar ändras eller flera krav uppfylls samtidigt.</p>
+          <div id="logicQuestions"></div>
+        </div>
+        <div class="sub reasoning">
+          <h3>Sammanvägning och resonemang</h3>
+          <p class="hint">Komplexa frågor där AI:n måste kombinera information, väga samman krav och dra välgrundade slutsatser. Minst två frågor ska kräva flera dokument.</p>
+          <div id="reasoningQuestions"></div>
+        </div>
+      </div>
+      <h3>Kontroll</h3>
+      <ul id="checks"></ul>
+    </section>
+  </main>
+
+  <script src="scripts/ai-assist.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

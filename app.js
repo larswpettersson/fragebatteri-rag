@@ -795,6 +795,7 @@ function mountAssistant() {
     localModel: LOCAL_MODEL,
     defaults: { local_endpoint: "" },
     keyOnly: true,
+    notchToEdge: true,
     urlLabels: { label: "URL:", tooltip: "LiteLLM-adressen, slutar på /v1", placeholder: "Klistra in LiteLLM-länken (…/v1)" },
     onUrl: onNewKey,
     keyLabels: { label: "Nyckel:", tooltip: "Nyckel Byggverket", empty: "Klistra in nyckeln",

@@ -38,6 +38,7 @@
       keyOnly: true,                   // no Settings or model choice: only a masked API-key box for providers[0]
       keyLabels: { label: "Key:", tooltip: "…", empty: "API key", saved: "API key saved – type to replace", missing: "Enter the API key above first." },
       onKey: (key) => {},              // keyOnly: called after a new key is saved
+      notchToEdge: true,               // the hidden panel's notch runs on to the window's edge
       urlLabels: { label: "URL:", tooltip: "…", placeholder: "…" }, // keyOnly: a visible endpoint box above the key (instead of localEndpoint)
       onUrl: (url) => {},              // urlLabels: called after a new endpoint is saved    // replaces the default scope preamble sent before each question
       defaults: { local_endpoint: "https://…/v1" },   // overrides the built-in provider defaults
@@ -475,6 +476,13 @@
   .ai-notch .card { fill: var(--notch-card, var(--color-background-elevated)); }
   .ai-notch .page { fill: var(--notch-page, var(--color-background-base)); }
   .ai-notch .line { fill: none; stroke: var(--notch-line, var(--color-foreground-muted)); stroke-width: 1; }
+  /* notchToEdge: the notch's lower edge runs on over the page gutter to the window's edge and turns down there (radius 8). */
+  .ai-notch.to-edge { right: 0; width: calc(68px + var(--ai-right, 0px)); display: flex; }
+  .ai-notch.to-edge svg { flex: none; }
+  .ai-notch .edge { position: relative; flex: 1; height: 56px; }
+  .ai-notch .edge::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 48px; background: var(--notch-page, var(--color-background-base)); }
+  .ai-notch .edge::after { content: ""; position: absolute; top: 47px; left: 0; right: 0; height: 9px; box-sizing: border-box;
+    border: solid var(--notch-line, var(--color-foreground-muted)); border-width: 1px 1px 0 0; border-top-right-radius: 8px; }
   /* Without a provider: a warning pill and a box in the log. Status is shown with the fill only. */
   .ai-panel { --ai-warn-bg: #fad153; }
   body[data-theme="dark"] .ai-panel { --ai-warn-bg: #544a06; }
@@ -516,11 +524,16 @@
     $.toggle.setAttribute("aria-controls", "ai-panel");
     // The notch in the content card's corner while the panel is hidden: the page background outside the notch outline, the card
     // background in the two corner slivers the outline cuts through, and the outline itself (1 px, radius 8).
-    $.notch = el("div", { className: "ai-notch", ariaHidden: "true" });
-    $.notch.innerHTML = '<svg viewBox="-8 0 68 56" focusable="false">'
-      + '<rect class="card" x="-8" y="0" width="8" height="8"/><rect class="card" x="52" y="48" width="8" height="8"/>'
-      + '<path class="page" d="M-8 0H60V56H59.5A8 8.5 0 0 0 51.5 47.5H8.5A8 8 0 0 1 0.5 39.5V9A8.5 8.5 0 0 0 -8 0.5Z"/>'
-      + '<path class="line" d="M-8 0.5A8.5 8.5 0 0 1 0.5 9V39.5A8 8 0 0 0 8.5 47.5H51.5A8 8.5 0 0 1 59.5 56"/></svg>';
+    $.notch = el("div", { className: "ai-notch" + (cfg.notchToEdge ? " to-edge" : ""), ariaHidden: "true" });
+    $.notch.innerHTML = cfg.notchToEdge
+      // notchToEdge: the lower edge goes straight on to the window's edge (the .edge element) instead of turning into the card
+      ? '<svg viewBox="-8 0 68 56" focusable="false"><rect class="card" x="-8" y="0" width="8" height="8"/>'
+        + '<path class="page" d="M-8 0H60V48H8.5A8 8 0 0 1 0.5 39.5V9A8.5 8.5 0 0 0 -8 0.5Z"/>'
+        + '<path class="line" d="M-8 0.5A8.5 8.5 0 0 1 0.5 9V39.5A8 8 0 0 0 8.5 47.5H60"/></svg><div class="edge"></div>'
+      : '<svg viewBox="-8 0 68 56" focusable="false">'
+        + '<rect class="card" x="-8" y="0" width="8" height="8"/><rect class="card" x="52" y="48" width="8" height="8"/>'
+        + '<path class="page" d="M-8 0H60V56H59.5A8 8.5 0 0 0 51.5 47.5H8.5A8 8 0 0 1 0.5 39.5V9A8.5 8.5 0 0 0 -8 0.5Z"/>'
+        + '<path class="line" d="M-8 0.5A8.5 8.5 0 0 1 0.5 9V39.5A8 8 0 0 0 8.5 47.5H51.5A8 8.5 0 0 1 59.5 56"/></svg>';
 
     $.panel = el("aside", { className: "ai-panel", id: "ai-panel", hidden: true, ariaLabel: cfg.title });
     $.resize = el("div", { className: "ai-resize", tabIndex: 0, title: "Drag to resize (arrow keys work too)" });

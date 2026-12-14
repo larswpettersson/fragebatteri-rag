@@ -394,9 +394,13 @@
   .ai-quick:empty { display: none; }
   .ai-key { flex: 1 1 140px; min-width: 0; font-size: 12px; }
   .ai-keylabel { flex: 1 1 160px; min-width: 0; display: flex; gap: 6px; align-items: center; font-size: 12px; white-space: nowrap; cursor: help; }
-  .ai-conn { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .ai-conn .ai-keylabel { flex: none; }
-  .ai-conn .ai-keylabel > span { min-width: 3.5em; }
+  /* urlLabels: URL and key on a row of their own under the title (the title and the toggle stay on the first row). */
+  .ai-head:has(.ai-conn) { flex: none; flex-wrap: wrap; row-gap: 10px; }
+  .ai-head:has(.ai-conn) strong { white-space: nowrap; }
+  .ai-conn { order: 1; flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .ai-conn .ai-keylabel { flex: none; gap: 8px; }
+  .ai-conn .ai-keylabel > span { min-width: 4em; }
+  .ai-conn .ai-key { font-size: 13px; padding: 6px 8px; }
   .ai-scope { font-size: 12px; color: var(--color-foreground-muted); padding: 8px 12px; border-bottom: 1px solid var(--color-foreground-subtle);
     display: flex; flex-direction: column; gap: 8px; }
   .ai-scope .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

@@ -10,6 +10,10 @@ Statisk webbapp (öppna `index.html`) som tar fram ett frågebatteri om styrande
    skickas i ett eget anrop med bara instruktionen och delen, så kontexten börjar om för varje del och varje dokument. Svarar
    modellen att delen är för lång, eller blir svaret avkortat, delas delen på mitten och skickas igen (ned till 300 tecken).
    Efter modellen ersätts kvarvarande personnummer, e-post och telefonnummer lokalt. Granska, rätta och godkänn.
+   *Visa vad som ändrats* listar varje ändring med lite text före och efter: det borttagna överstruket, det inlagda i grönt,
+   och en sammanfattning per typ (NAMN, TELEFON …). En ändring som inte är en platshållare markeras *annan ändring* –
+   kontrollera då att modellen inte har ändrat innehållet. Listan uppdateras när den rensade texten rättas för hand.
+   Eftersom originaltexten inte sparas kan ändringarna bara visas tills sidan laddas om.
    Originaltexten sparas inte efter rensning.
 3. **Avgränsning och val av alternativ** – valfri *avgränsning* (fokusområde, målgrupp/roll, vad som utesluts och vilka
    dokument frågorna får bygga på). Därefter ett av två alternativ:

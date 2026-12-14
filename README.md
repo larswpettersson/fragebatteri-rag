@@ -6,6 +6,9 @@ Statisk webbapp (öppna `index.html`) som tar fram ett frågebatteri om styrande
    knappen *Hämta nummer och titel ur texten* gör om det. Kontrollera resultatet.
 2. **Informationskontroll** – persondata rensas av `gemma-4-31B-it` via LiteLLM
    (adressen i rutan **URL:** i DOKUMENT-analys). Modellen är fast.
+   Dokumenten rensas ett i taget och i delar om högst 2 500 tecken (delade mellan stycken, rader eller meningar). Varje del
+   skickas i ett eget anrop med bara instruktionen och delen, så kontexten börjar om för varje del och varje dokument. Svarar
+   modellen att delen är för lång, eller blir svaret avkortat, delas delen på mitten och skickas igen (ned till 300 tecken).
    Efter modellen ersätts kvarvarande personnummer, e-post och telefonnummer lokalt. Granska, rätta och godkänn.
    Originaltexten sparas inte efter rensning.
 3. **Avgränsning och val av alternativ** – valfri *avgränsning* (fokusområde, målgrupp/roll, vad som utesluts och vilka

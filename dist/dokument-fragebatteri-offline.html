@@ -1511,7 +1511,11 @@ function renderDocs() {
 }
 
 // ---------- Steg 2: Informationskontroll (persondatarensning via LiteLLM) ----------
-const PII_CHUNK = 6000; // tecken per anrop, delat på styckegränser
+// Rensningen tar ett dokument i taget och skickar det i delar. Varje anrop har bara instruktionen och en del – ingen tidigare
+// del, inget tidigare dokument och ingen chatthistorik – så kontexten börjar om för varje del. Svarar modellen att delen är för
+// lång, eller blir svaret avkortat, delas delen på mitten och skickas igen, ned till PII_MIN_CHUNK tecken.
+const PII_CHUNK = 2500; // tecken per del (ungefär 700–900 token in och lika mycket ut), delat på stycke-, rad- och meningsgränser
+const PII_MIN_CHUNK = 300;
 const PII_PROMPT = `Du avidentifierar text från styrande dokument.
 Ersätt ALLA personuppgifter med platshållare:
 - personnamn → [NAMN]
@@ -1581,17 +1585,28 @@ async function readJsonResponse(res) {
   return data;
 }
 
+/** Delar texten i delar om högst size tecken: helst mellan stycken, annars mellan rader, meningar och ord.
+    Delarna satta ihop ger exakt den ursprungliga texten. */
 function splitChunks(text, size = PII_CHUNK) {
-  const chunks = [];
-  let cur = "";
-  for (const para of text.split(/(\n\s*\n)/)) {
-    if (cur && cur.length + para.length > size) { chunks.push(cur); cur = ""; }
-    if (para.length > size) {
-      for (let i = 0; i < para.length; i += size) chunks.push(para.slice(i, i + size));
-    } else cur += para;
-  }
-  if (cur) chunks.push(cur);
-  return chunks;
+  const seps = [/(\n\s*\n)/, /(\n)/, /(?<=[.!?:;])(\s+)/, /(\s+)/];
+  const pack = (t, level) => {
+    if (t.length <= size) return [t];
+    if (level >= seps.length) {
+      const out = [];
+      for (let i = 0; i < t.length; i += size) out.push(t.slice(i, i + size));
+      return out;
+    }
+    const out = [];
+    let cur = "";
+    for (const part of t.split(seps[level])) {
+      if (cur && cur.length + part.length > size) { out.push(cur); cur = ""; }
+      if (part.length > size) out.push(...pack(part, level + 1));
+      else cur += part;
+    }
+    if (cur) out.push(cur);
+    return out;
+  };
+  return pack(text, 0);
 }
 
 function stripModelWrapping(s) {
@@ -1604,23 +1619,52 @@ function applyPatterns(text) {
   return { text, hits };
 }
 
-async function scrubText(text, signal) {
-  requireKey();
-  const model = currentPiiModel() || await resolvePiiModel();
-  const out = [];
-  for (const chunk of splitChunks(text)) {
-    if (!chunk.trim()) { out.push(chunk); continue; }
-    const data = await readJsonResponse(await fetch(piiUrl("/chat/completions"), {
+// Fel som betyder att delen inte rymdes i modellens kontext.
+const isContextError = (err) => /context|too long|too many tokens|maximum.{0,40}tokens?|max_tokens|token limit|exceed/i.test(err?.message || "");
+
+/** Rensar en del i ett eget anrop, utan tidigare kontext. Rymdes den inte, delas den och delarna rensas var för sig. */
+async function scrubChunk(chunk, model, signal, progress) {
+  if (!chunk.trim()) { progress.done++; return chunk; }
+  const smaller = async () => {
+    const parts = splitChunks(chunk, Math.ceil(chunk.length / 2));
+    progress.total += parts.length - 1;
+    const out = [];
+    for (const part of parts) out.push(await scrubChunk(part, model, signal, progress));
+    return out.join("");
+  };
+  progress.show();
+  let data;
+  try {
+    data = await readJsonResponse(await fetch(piiUrl("/chat/completions"), {
       method: "POST", headers: piiHeaders(), signal,
       body: JSON.stringify({ model, temperature: 0,
         messages: [{ role: "system", content: PII_PROMPT }, { role: "user", content: chunk }] }),
     }));
-    const answer = data.choices?.[0]?.message?.content;
-    if (typeof answer !== "string") throw new Error("Oväntat svar från modellen.");
-    // Behåll styckebrytningar mellan delarna.
-    const lead = chunk.match(/^\s*/)[0], tail = chunk.match(/\s*$/)[0];
-    out.push(lead + stripModelWrapping(answer).trim() + tail);
+  } catch (err) {
+    if (isContextError(err) && chunk.length > PII_MIN_CHUNK) return smaller();
+    if (isContextError(err)) throw new Error(`Även en del på ${chunk.length} tecken är för lång för ${model} – kontextfönstret i LiteLLM är för litet. (${err.message})`);
+    throw err;
   }
+  const choice = data.choices?.[0];
+  const answer = choice?.message?.content;
+  if (typeof answer !== "string") throw new Error("Oväntat svar från modellen.");
+  if (choice.finish_reason === "length") {
+    if (chunk.length > PII_MIN_CHUNK) return smaller();
+    throw new Error(`Svaret blev avkortat även för en del på ${chunk.length} tecken – kontextfönstret eller max_tokens i LiteLLM är för litet.`);
+  }
+  progress.done++;
+  // Behåll styckebrytningar mellan delarna.
+  const lead = chunk.match(/^\s*/)[0], tail = chunk.match(/\s*$/)[0];
+  return lead + stripModelWrapping(answer).trim() + tail;
+}
+
+async function scrubText(text, signal, onProgress) {
+  requireKey();
+  const model = currentPiiModel() || await resolvePiiModel();
+  const chunks = splitChunks(text);
+  const progress = { done: 0, total: chunks.length, show() { onProgress?.(this.done + 1, this.total); } };
+  const out = [];
+  for (const chunk of chunks) out.push(await scrubChunk(chunk, model, signal, progress));
   const joined = out.join("");
   const { text: scrubbed, hits } = applyPatterns(joined);
   const placeholders = (scrubbed.match(/\[(NAMN|PERSONNUMMER|E-POST|TELEFON|ADRESS|ID|PERSONUPPGIFT)\]/g) || []).length;
@@ -1639,7 +1683,7 @@ Hitta inte på något.`;
 const oneLine = (s, max) => String(s || "").replace(/\s+/g, " ").trim().slice(0, max);
 
 async function extractMeta(text, signal) {
-  const head = text.slice(0, 4000);
+  const head = text.slice(0, PII_CHUNK);
   requireKey();
   const model = currentPiiModel() || await resolvePiiModel();
   const data = await readJsonResponse(await fetch(piiUrl("/chat/completions"), {
@@ -1693,8 +1737,10 @@ async function scrubDocs(ids) {
     for (const [n, id] of ids.entries()) {
       const doc = state.docs.find((d) => d.id === id);
       if (!doc || !doc.text) continue;
-      status.textContent = `Rensar ${docLabel(doc)} (${n + 1}/${ids.length})…`;
-      const { scrubbed, note } = await scrubText(doc.text, piiBusy.signal);
+      const label = `Rensar ${docLabel(doc)} (dokument ${n + 1}/${ids.length})`;
+      status.textContent = label + "…";
+      const { scrubbed, note } = await scrubText(doc.text, piiBusy.signal,
+        (part, parts) => { status.textContent = parts > 1 ? `${label}, del ${part}/${parts}…` : label + "…"; });
       Object.assign(doc, { scrubbed, piiNote: note, cleared: false });
       save();
       renderClearance();

@@ -77,6 +77,15 @@ body { --ai-right: 2rem; --ai-bottom: 16px; --notch-page: #f3f6fa; --notch-card:
 #clearanceList > li { border: 1px solid #dde3ea; border-radius: 8px; padding: .6rem .8rem; display: grid; gap: .4rem; }
 #clearanceList textarea { font-family: ui-monospace, monospace; font-size: .85rem; }
 .warn-text { color: #8a4b0f; font-size: .85rem; }
+.diff { max-height: 22rem; overflow: auto; border: 1px solid #dde3ea; border-radius: 6px; padding: .4rem .6rem; background: #f7f9fb; }
+.diff-summary { margin: .2rem 0 .4rem; font-size: .9rem; }
+.diff-list { margin: 0; padding-left: 1.6rem; display: grid; gap: .25rem; font-family: ui-monospace, monospace; font-size: .82rem; }
+.diff-list .ctx { color: #6a7683; }
+.diff-list del { background: #fbe0e0; color: #8b1a1a; text-decoration: line-through; }
+.diff-list ins { background: #dcf1e2; color: #14532d; text-decoration: none; font-weight: 600; }
+.diff-list li.other { background: #fdf3e1; }
+.tag.warn { background: #fdf3e1; color: #8a4b0f; }
+details[data-diff] > summary { cursor: pointer; color: #1d5a78; }
 .pii-settings .row { grid-column: 1 / -1; align-items: center; }
 
 .scope { border: 1px solid #d6dae3; border-radius: 6px; padding: .75rem; margin: 0 0 .75rem; display: grid; gap: .5rem; }

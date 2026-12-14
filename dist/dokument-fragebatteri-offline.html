@@ -73,7 +73,9 @@ input, textarea {
   --color-background-warning: #fdf3e1; --color-brand-primary: #1d5a78;
   --font-sans: system-ui, sans-serif; --font-mono: ui-monospace, monospace;
 }
-body { --ai-right: 16px; --ai-bottom: 16px; }
+/* AI-panelens kanter följer main:s marginal (2rem), så att hörnet bakom toggelknappen (notchen) möter kortens högerkant.
+   Notchen har sidans grå bakgrund utanför konturen och kortens vita i hörnen, så den går ihop med den grå kanten till höger. */
+body { --ai-right: 2rem; --ai-bottom: 16px; --notch-page: #f3f6fa; --notch-card: #fff; --notch-line: #dde3ea; }
 
 .pii-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .5rem; margin-bottom: .8rem;
   padding: .8rem; background: #f7f9fb; border-radius: 8px; }

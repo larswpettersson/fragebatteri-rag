@@ -159,13 +159,35 @@ async function testKey() {
   setKeyState("Testar mot " + LOCAL_MODEL + "…");
   try {
     const data = await readJsonResponse(await fetch(piiUrl("/models"), { headers: piiHeaders() }));
-    const ids = (data.data || data.models || []).map((m) => m.id || m.name);
-    if (ids.includes(LOCAL_MODEL)) setKeyState(`✓ Ansluten – ${LOCAL_MODEL} finns.`, "ok");
-    else setKeyState(`Nyckeln fungerar, men ${LOCAL_MODEL} saknas i LiteLLM.`, "err");
+    const models = data.data || data.models || [];
+    const ids = models.map((m) => m.id || m.name);
+    if (!ids.includes(LOCAL_MODEL)) return setKeyState(`Nyckeln fungerar, men ${LOCAL_MODEL} saknas i LiteLLM.`, "err");
+    setKeyState(`✓ Ansluten – ${LOCAL_MODEL} finns.`, "ok");
+    const ctx = await contextSize(models.find((m) => (m.id || m.name) === LOCAL_MODEL));
+    if (ctx) setKeyState(`✓ Ansluten – ${LOCAL_MODEL} finns, kontext ${formatTokens(ctx)}.`, "ok");
   } catch (err) {
     setKeyState("✗ " + err.message, "err");
   }
 }
+
+/** Modellens kontextstorlek i token, om servern anger den: max_model_len i /models (vLLM direkt), annars
+    max_input_tokens eller max_tokens i LiteLLM:s /model/info (bara om de är angivna där). null = okänd. */
+async function contextSize(listed) {
+  const direct = Number(listed?.max_model_len);
+  if (direct > 0) return direct;
+  const root = piiConfig().endpoint.replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
+  for (const url of [root + "/model/info", root.replace(/\/v1$/, "") + "/model/info"]) {
+    try {
+      const info = await readJsonResponse(await fetch(url, { headers: piiHeaders() }));
+      const entry = (info.data || []).find((m) => m.model_name === LOCAL_MODEL);
+      const n = Number(entry?.model_info?.max_input_tokens || entry?.model_info?.max_tokens);
+      if (n > 0) return n;
+      if (entry) return null;
+    } catch { /* inte LiteLLM, eller sökvägen finns inte – prova nästa */ }
+  }
+  return null;
+}
+const formatTokens = (n) => n % 1024 === 0 ? `${n / 1024}K token` : `${n.toLocaleString("sv-SE")} token`;
 
 function requireKey() {
   if (readUrl() && readKey()) return;

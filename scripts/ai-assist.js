@@ -1,20 +1,17 @@
 /*
-  HFA AI assistant — a side panel that sends the tool's current analysis to an LLM and can apply its proposals.
+  RAG AI assistant — a side panel that sends the tool's current analysis to an LLM and can apply its proposals.
 
-  One panel for every HFA tool: provider adapters (Anthropic Claude, Google Gemini, Hugging Face Inference Providers,
+  The RAG panel: provider adapters (Anthropic Claude, Google Gemini, Hugging Face Inference Providers,
   local Ollama / LM Studio / LocalAI), the model picker, streaming, Markdown rendering, foldable answers, Markdown export,
   the icon toggle (design principle 4.7) and the state without a provider.
 
-  THIS FILE IS A COPY. The source is hfa-ds/scripts/ai-panel/ai-assist.js. Change it there and run
-  `npm run sync:ai-panel` in hfa-ds to copy it into hfa-hta, hfa-bowtie and hfa-stpa (see arkitektur.md, "AI-panelen").
-  What differs between the tools is configured when the tool mounts the panel, as below, never by editing a copy.
-
-  Frågebatteri RAG: this copy adds the mount options providers, localModel, localEndpoint, defaults, onLocalModel, providerKey scopePreamble, keyOnly, keyLabels, onKey, urlLabels and onUrl (backwards compatible).
-  Bring them into hfa-ds before the next sync, or they are overwritten.
+  Frågebatteri RAG's own AI panel, maintained in this repository. What the app needs is configured when it mounts the
+  panel, as below (among others providers, localModel, localEndpoint, defaults, onLocalModel, providerKey, scopePreamble,
+  keyOnly, keyLabels, onKey, urlLabels and onUrl).
 
   The host tool mounts it with an adapter:
 
-    HFAAssist.mount({
+    RAGAssist.mount({
       id: "hta",                       // localStorage prefix for the per-tool settings (system prompt, panel width)
       title: "HTA analysis",
       subject: "the analysis",         // "Ask about …" in the question field
@@ -45,11 +42,10 @@
       onUrl: (url) => {},              // urlLabels: called after a new endpoint is saved    // replaces the default scope preamble sent before each question
       defaults: { local_endpoint: "https://…/v1" },   // overrides the built-in provider defaults
       onLocalModel: (id, endpoint) => {},              // with localModel "first": called when the model is resolved ("" = none)
-      providerKey: "my-tool:ai-providers",             // own storage for keys/endpoint instead of the shared "hfa-ai:providers"
+      providerKey: "my-tool:ai-providers",             // own storage for keys/endpoint instead of the shared "rag-ai:providers"
     });
 
-  Provider settings (keys, models, endpoint) are shared by the HFA tools under "hfa-ai:providers", because the tools are
-  served from one origin. On first use the keys saved by the STPA workbench ("hfa-stpa:settings") are picked up.
+  Without providerKey, provider settings (keys, models, endpoint) are stored under "rag-ai:providers".
 */
 (function () {
   "use strict";
@@ -59,7 +55,7 @@
     get(k, fallback = null) { try { const v = localStorage.getItem(k); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
   };
-  const PROVIDER_KEY = "hfa-ai:providers";
+  const PROVIDER_KEY = "rag-ai:providers";
   const clamp = (v, lo, hi, d) => (v === null || v === undefined || v === "" || !Number.isFinite(+v)) ? d : Math.min(hi, Math.max(lo, +v));
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
@@ -366,7 +362,7 @@
     return out.join("");
   }
 
-  /* ── Styles (use the host's --color-* tokens from HFA DS; body[data-theme] switches them) ──
+  /* ── Styles (use the host's --color-* tokens from the RAG app; body[data-theme] switches them) ──
      The panel is a card under the title bar (Penpot: "Example AI-panel"): it starts at the top of the host's content
      area (--ai-top, measured from cfg.content) and keeps the host's gutters (--ai-right, --ai-bottom, set by the host).
      Buttons are Compact Button (4.10, 28 px); Compress, Expand, Clear and Export .md are Narrow (4.9). */
@@ -497,7 +493,7 @@
      Panel
      ═══════════════════════════════════════════════════════════════════════ */
   function mount(cfg) {
-    const prefix = `hfa-${cfg.id}:`;
+    const prefix = `rag-${cfg.id}:`;
     const ALL_PROVIDERS = ["claude", "gemini", "hf", "local"];
     const allowed = (cfg.providers || ALL_PROVIDERS).filter((p) => ALL_PROVIDERS.includes(p));
     const autoLocal = !!cfg.localModel;
@@ -512,7 +508,7 @@
     /* ── Markup ── */
     const $ = {};
     const btn = (label, props = {}) => el("button", { type: "button", textContent: label, ...props });
-    // An icon button: a window with a panel on the right (Panel Toggle in HFA DS). It is in the panel's header while the panel
+    // An icon button: a window with a panel on the right (the RAG panel toggle). It is in the panel's header while the panel
     // is open and floats at the same place on the screen while it is hidden (design principle 4.7); setOpen() places it.
     $.toggle = btn("", { className: "ai-toggle" });
     $.toggle.innerHTML = '<svg viewBox="0 0 16 12" aria-hidden="true" focusable="false"><rect x=".625" y=".625" width="14.75" height="10.75" rx="2" fill="none" stroke="currentColor" stroke-width="1.25"/><line x1="10.5" y1=".625" x2="10.5" y2="11.375" stroke="currentColor" stroke-width="1.25"/></svg>';
@@ -635,7 +631,7 @@
       field("Provider", f.provider),
       el("div", { className: "row" }, $.refreshModels, $.modelsState),
       el("p", { className: "hint", textContent: ownKeys ? "Only the active provider is called. Keys and endpoint are stored for this tool only."
-        : "Only the active provider is called. Provider settings are shared by the HFA tools in this browser." }),
+        : "Only the active provider is called. Provider settings are shared by the RAG tools in this browser." }),
       fs("claude", "Anthropic Claude", field("API key", f.claude_key), field("Model", f.claude_model), claudeList,
         field("Max output tokens", f.claude_max_tokens), field("Effort", f.claude_effort),
         el("label", { className: "inline" }, f.claude_fallbacks, "Server-side refusal fallback (fallbacks: \"default\")"),
@@ -674,11 +670,7 @@
     const SECRET_FIELDS = ["claude_key", "gemini_key", "hf_key", "local_key"];
 
     function loadSettings() {
-      let shared = store.get(providerKey);
-      if (!shared && !ownKeys) { // first use: pick up the STPA workbench's provider settings
-        const stpa = store.get("hfa-stpa:settings", {}) || {};
-        shared = Object.fromEntries(PROVIDER_FIELDS.filter((k) => stpa[k] !== undefined).map((k) => [k, stpa[k]]));
-      }
+      const shared = store.get(providerKey);
       settings = { provider: allowed[0], claude_model: defaults.claude_model, claude_max_tokens: defaults.claude_max_tokens, claude_effort: "medium",
         claude_fallbacks: true, gemini_model: defaults.gemini_model, hf_model: defaults.hf_model, local_endpoint: defaults.local_endpoint, local_model: defaults.local_model,
         remember_keys: true, ...shared,
@@ -1181,5 +1173,5 @@
       openSettings: () => $.settingsBtn.click(), resolveLocalModel, setKey, setUrl, focusKey: () => { setOpen(true); ($.urlBox && !settings.local_endpoint ? $.urlBox : $.keyBox).focus(); } };
   }
 
-  window.HFAAssist = { mount, renderMarkdown, CLAUDE_MODELS };
+  window.RAGAssist = { mount, renderMarkdown, CLAUDE_MODELS };
 })();

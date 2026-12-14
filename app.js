@@ -575,7 +575,7 @@ function renderAll() {
   runChecks();
 }
 
-// ---------- DOKUMENT-analys (AI-panelen från hfa-ds, via LiteLLM) ----------
+// ---------- DOKUMENT-analys (RAG AI-panelen, via LiteLLM) ----------
 // Panelen får bara rensad text från godkända dokument – aldrig originaltexten.
 function analysisContext() {
   const label = (id) => docLabel(state.docs.find((d) => d.id === id) || { title: id });
@@ -605,8 +605,8 @@ När du föreslår ett nytt eller reviderat frågebatteri: lägg hela batteriet 
 
 let assistant = null;
 function mountAssistant() {
-  if (!window.HFAAssist) return;
-  assistant = window.HFAAssist.mount({
+  if (!window.RAGAssist) return;
+  assistant = window.RAGAssist.mount({
     id: "dokument-fragebatteri",
     providerKey: "dokument-fragebatteri:ai-providers",
     providers: ["local"],

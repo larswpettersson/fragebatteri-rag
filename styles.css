@@ -58,7 +58,7 @@ input, textarea {
 #clearanceList label.clear { display: flex; gap: .5rem; align-items: center; }
 #clearanceList input { width: auto; }
 
-/* Färgtokens som AI-panelen (scripts/ai-assist.js, kopia från hfa-ds) förväntar sig */
+/* Färgtokens som AI-panelen (scripts/ai-assist.js) förväntar sig */
 :root {
   --color-foreground: #1f2d3d; --color-foreground-muted: #8a96a3; --color-foreground-subtle: #d3dae2;
   --color-background-base: #fff; --color-background-elevated: #f3f6fa; --color-background-sunken: #f7f9fb;

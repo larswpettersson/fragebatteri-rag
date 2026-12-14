@@ -58,9 +58,9 @@ Länken innehåller nyckeln och ska hanteras som ett lösenord: skicka den inte 
 Ursprungslänken kan ligga kvar i chatt, e-post eller webbläsarens historik. På github.io delar alla sidor under samma
 konto lagring i webbläsaren.
 
-`scripts/ai-assist.js` är en kopia av `hfa-ds/scripts/ai-panel/ai-assist.js` med bakåtkompatibla mount-alternativ
-(`providers`, `localModel`, `localEndpoint`, `defaults`, `providerKey`, `keyOnly`, `keyLabels`, `onKey`, `urlLabels`, `onUrl`, `setUrl`, `scopePreamble`, `onLocalModel`). För in dem i hfa-ds innan nästa synk,
-annars skrivs de över.
+`scripts/ai-assist.js` är appens egen AI-panel (RAG AI-panelen) och underhålls i det här repot. Det som skiljer sig för
+appen ställs in med mount-alternativen (`providers`, `localModel`, `localEndpoint`, `defaults`, `providerKey`, `keyOnly`,
+`keyLabels`, `onKey`, `urlLabels`, `onUrl`, `setUrl`, `scopePreamble`, `onLocalModel`).
 
 ## Krav
 
